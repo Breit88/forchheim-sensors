@@ -121,8 +121,10 @@ Beispiele und Hinweise zur sinnvollen Gruppierung nach Einheit stehen unter
   erreichbar. Die Diagnose meldet ihn deshalb als vorübergehend nicht
   verfügbar.
 - Einzelne Stationen können zeitweise keine aktuellen Messwerte liefern. Die
-  Integration behält dann den letzten erfolgreichen Datenstand, soweit dieser
-  bereits verfügbar ist.
+  jeweilige Entität wird dann als nicht verfügbar angezeigt. Fällt ein
+  optionaler Stadtdienst aus, bleibt der letzte Datenstand intern erhalten;
+  betroffene Entitäten werden bis zur Wiederherstellung als nicht verfügbar
+  markiert.
 - Die automatische Straßenzuordnung hängt von der Genauigkeit der
   Heimposition ab. Prüfe den gespeicherten Abfuhrbereich nach der Einrichtung;
   bei geteilten Straßen ist eine manuelle Auswahl erforderlich.
@@ -147,3 +149,16 @@ Fehler und Verbesserungsvorschläge können über
 [GitHub Issues](https://github.com/Breit88/forchheim-sensors/issues) gemeldet
 werden. Bitte füge bei technischen Problemen die bereinigten
 Diagnoseinformationen der Integration bei.
+
+## Entfernen
+
+1. Öffne **Einstellungen → Geräte & Dienste → Digitales Forchheim** und
+   entferne den Integrationseintrag.
+2. Entferne das Repository über HACS oder lösche bei manueller Installation
+   `custom_components/forchheim_sensors` und starte Home Assistant neu.
+
+Diese Integration ist eine benutzerdefinierte Integration und wird von Home
+Assistant in der [Qualitätsskala](https://www.home-assistant.io/docs/quality_scale/)
+als **Custom** eingeordnet. Die dort beschriebenen Regeln dienen der
+Weiterentwicklung; ein offizieller Bronze-, Silber- oder Gold-Status wird
+damit nicht beansprucht.

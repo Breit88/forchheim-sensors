@@ -36,8 +36,8 @@ die jeweils nächste Restmülltonne, Singletonne, Biotonne, Papiertonne und
 Kunststoffsammlung (in der Quelle „Gelbe Tonne“). Der Kalender enthält auch
 zusätzliche Abfallarten, falls die Quelle sie anbietet. Die ICS-Daten werden
 alle sechs Stunden neu abgerufen. Der Abruf läuft unabhängig von den
-Messstationen. Bei einem vorübergehenden Ausfall bleiben die zuletzt
-erfolgreich geladenen Termine erhalten. Zwei Diagnose-Sensoren zeigen den
+Messstationen. Bei einem vorübergehenden Ausfall werden Kalender und
+Terminsensoren als `unavailable` markiert. Zwei Diagnose-Sensoren zeigen den
 aktuellen Abrufstatus und den letzten erfolgreichen Abruf seit dem Start von
 Home Assistant.
 

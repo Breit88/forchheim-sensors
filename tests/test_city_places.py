@@ -153,6 +153,25 @@ async def test_all_city_places_appear_on_map_and_in_summary(
     )
     assert len(hass.states.get(construction_count.entity_id).attributes["sites"]) == 25
 
+    bus_point_id = next(
+        state.entity_id
+        for state in points
+        if state.attributes["source"] == "forchheim_sensors_bus"
+    )
+    entry.runtime_data.unavailable_sources.add("places")
+    entry.runtime_data.async_set_updated_data(entry.runtime_data.data)
+    await hass.async_block_till_done()
+    bus_point = hass.states.get(bus_point_id)
+    assert bus_point.state == "unavailable"
+    assert hass.states.get(bus_count.entity_id).state == "unavailable"
+
+    entry.runtime_data.unavailable_sources.remove("places")
+    entry.runtime_data.async_set_updated_data(entry.runtime_data.data)
+    await hass.async_block_till_done()
+    bus_point = hass.states.get(bus_point_id)
+    assert bus_point.state != "unavailable"
+    assert hass.states.get(bus_count.entity_id).state == "1"
+
     entry.runtime_data.async_set_updated_data(
         replace(entry.runtime_data.data, construction_sites=())
     )

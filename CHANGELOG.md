@@ -2,6 +2,18 @@
 
 Alle veröffentlichten Änderungen dieses Projekts werden hier zusammengefasst.
 
+## 0.4.5 – in Vorbereitung
+
+- Abfall-Termine und Kalender bei ausgefallenem ICS-Dienst als nicht verfügbar
+  markieren; Diagnose-Entitäten bleiben für die Fehlersuche sichtbar
+- optionale Stadtdaten bei Quellfehlern als nicht verfügbar anzeigen und
+  Ausfall/Wiederherstellung jeweils nur einmal protokollieren
+- Einrichtung automatisch erneut versuchen, wenn sämtliche eingerichteten
+  Datenquellen beim Start ausfallen
+- alle gespeicherten Abfuhrbereiche in herunterladbaren Diagnosen verbergen
+- Dokumentation zu Ausfällen, Einrichtung und Entfernung anhand der
+  Home-Assistant-Qualitätsskala ergänzt
+
 ## 0.4.4 – 2026-11-18
 
 - die bisherigen Mülltonnenbilder durch vier vom Projektinhaber bereitgestellte

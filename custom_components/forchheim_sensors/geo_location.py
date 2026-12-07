@@ -70,6 +70,17 @@ async def async_setup_entry(
     known: dict[str, ForchheimPlaceEvent] = {}
     lock = asyncio.Lock()
 
+    def source_available(source: str) -> bool:
+        kind = source.removeprefix("forchheim_sensors_")
+        optional_feed = {
+            "bus": "places",
+            "playground": "places",
+            "construction": "construction",
+        }.get(kind)
+        return coordinator.last_update_success and (
+            optional_feed not in coordinator.unavailable_sources
+        )
+
     async def sync_places() -> None:
         async with lock:
             if coordinator.data is None:
@@ -81,6 +92,7 @@ async def async_setup_entry(
             for key, (source, label, place) in current.items():
                 if key in known:
                     known[key].update_from_place(place)
+                    known[key]._attr_available = source_available(source)
                     known[key].async_write_ha_state()
                 else:
                     entity = ForchheimPlaceEvent(
@@ -90,6 +102,7 @@ async def async_setup_entry(
                         hass.config.latitude,
                         hass.config.longitude,
                     )
+                    entity._attr_available = source_available(source)
                     known[key] = entity
                     new_entities.append(entity)
             if new_entities:

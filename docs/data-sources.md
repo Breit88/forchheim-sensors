@@ -55,13 +55,13 @@ Live-Stau- oder Fahrzeugdaten.
 Die aktuellen Stationsmesswerte sind die zentrale Datenquelle. Schlägt ihre
 Abfrage fehl, meldet Home Assistant die Aktualisierung als fehlgeschlagen.
 Fallen optionale Quellen wie Orte, Baustellen oder Verkehr zeitweise aus,
-bleiben vorhandene Werte erhalten. Der Fehler erscheint in den
-Diagnoseinformationen, damit ein Ausfall der Quelle von einem Fehler der
-Integration unterschieden werden kann.
+bleiben vorhandene Werte intern erhalten. Betroffene Entitäten werden als
+`unavailable` angezeigt. Der Fehler erscheint einmal im Protokoll und in den
+Diagnoseinformationen; die Wiederherstellung wird ebenfalls protokolliert.
 
-Die Abfallkalender haben einen eigenen Abrufrhythmus. Bei einem Fehler bleiben
-bereits geladene Termine sichtbar; ein Diagnose-Sensor zeigt den fehlgeschlagenen
-Abruf an. Die Stadtmesswerte beeinflussen diesen Abruf nicht.
+Die Abfallkalender haben einen eigenen Abrufrhythmus. Bei einem Fehler werden
+Kalender und Terminsensoren als `unavailable` angezeigt; Diagnose-Sensoren
+bleiben sichtbar. Die Stadtmesswerte beeinflussen diesen Abruf nicht.
 
 Bei automatischer Straßenerkennung werden die Heimkoordinaten einmalig an den
 Photon-Adressdienst gesendet. Bei manueller Auswahl bleiben sie lokal und

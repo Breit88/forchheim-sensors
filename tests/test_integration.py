@@ -1,11 +1,15 @@
 """Runtime tests for the Digitales Forchheim integration."""
 
+import json
+import logging
 from datetime import UTC, date, datetime, timedelta
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -15,6 +19,7 @@ from custom_components.forchheim_sensors import (
     _sync_station_entities,
     _sync_waste_entities,
     async_migrate_entry,
+    async_setup_entry,
 )
 from custom_components.forchheim_sensors.api import ForchheimApiError
 from custom_components.forchheim_sensors.calendar import ForchheimWasteCalendar
@@ -28,6 +33,12 @@ from custom_components.forchheim_sensors.const import (
     CONF_WASTE_SELECTION,
     DOMAIN,
 )
+from custom_components.forchheim_sensors.coordinator import (
+    ForchheimDataUpdateCoordinator,
+)
+from custom_components.forchheim_sensors.diagnostics import (
+    async_get_config_entry_diagnostics,
+)
 from custom_components.forchheim_sensors.icon_assets import WASTE_PICTURES
 from custom_components.forchheim_sensors.models import (
     Measurement,
@@ -35,6 +46,7 @@ from custom_components.forchheim_sensors.models import (
     TrafficSnapshot,
     WasteEvent,
 )
+from custom_components.forchheim_sensors.sensor import _summary_entities
 from custom_components.forchheim_sensors.waste import (
     WasteLocation,
     waste_entity_suffix,
@@ -627,11 +639,12 @@ async def test_selected_station_and_waste_entities(hass: HomeAssistant) -> None:
     for _, unique_id in waste_kinds:
         sensor = next(entity for entity in entities if entity.unique_id == unique_id)
         state = hass.states.get(sensor.entity_id)
-        assert state.state == next_day.isoformat()
+        assert state.state == "unavailable"
         assert (
             state.attributes["entity_picture"]
             == WASTE_PICTURES[unique_id.removeprefix("waste_")]
         )
+    assert hass.states.get(calendars[0].entity_id).state == "unavailable"
     status = next(entity for entity in entities if entity.unique_id == "waste_status")
     assert hass.states.get(status.entity_id).state == "Abruf fehlgeschlagen"
     last_success = next(
@@ -641,6 +654,95 @@ async def test_selected_station_and_waste_entities(hass: HomeAssistant) -> None:
         hass.states.get(last_success.entity_id).state
     ) == last_loaded.replace(microsecond=0)
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_diagnostics_redact_all_selected_waste_areas(
+    hass: HomeAssistant,
+) -> None:
+    """Exported diagnostics never expose either stored collection-area field."""
+    other_path = "/Forchheim/Landkreis/Forchheim - Im Grund"
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_WASTE_LOCATION: WASTE_PATH},
+        options={
+            CONF_WASTE_LOCATION: WASTE_PATH,
+            CONF_WASTE_LOCATIONS: [WASTE_PATH, other_path],
+        },
+    )
+    entry.runtime_data = MagicMock(
+        data=None,
+        waste_coordinators={},
+        unavailable_sources={"traffic"},
+        last_update_success=True,
+    )
+
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    exported = json.dumps(result)
+    assert WASTE_PATH not in exported
+    assert other_path not in exported
+    assert result["entry"]["options"][CONF_WASTE_LOCATION] == "**REDACTED**"
+    assert result["entry"]["options"][CONF_WASTE_LOCATIONS] == "**REDACTED**"
+    assert "traffic" in result["temporarily_unavailable_sources"]
+
+
+async def test_optional_source_failure_logs_once_and_marks_summary_unavailable(
+    hass: HomeAssistant, caplog
+) -> None:
+    """A failing optional feed cannot expose stale summary values as current."""
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={CONF_STATIONS: []})
+    client = MagicMock()
+    client.async_get_all_stations = AsyncMock(return_value=[STATION])
+    client.async_get_public_places = AsyncMock(
+        side_effect=ForchheimApiError("places offline")
+    )
+    client.async_get_construction_sites = AsyncMock(return_value=[])
+    client.async_get_traffic = AsyncMock(return_value=TRAFFIC)
+    coordinator = ForchheimDataUpdateCoordinator(hass, entry, client)
+    caplog.set_level(logging.INFO)
+
+    await coordinator.async_refresh()
+    await coordinator.async_refresh()
+    parking = next(
+        entity
+        for entity in _summary_entities(coordinator, 49.7, 11.0)
+        if entity.unique_id == "city_parking_count"
+    )
+    assert not parking.available
+    assert coordinator.unavailable_sources == {"places"}
+    assert caplog.text.count("Forchheim places feed unavailable") == 1
+
+    client.async_get_public_places.side_effect = None
+    client.async_get_public_places.return_value = ([], [], [])
+    await coordinator.async_refresh()
+    assert parking.available
+    assert coordinator.unavailable_sources == set()
+    assert caplog.text.count("Forchheim places feed available again") == 1
+
+
+async def test_setup_retries_when_every_configured_source_is_offline(
+    hass: HomeAssistant,
+) -> None:
+    """Home Assistant should retry setup if neither city nor waste data loads."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={},
+        options={CONF_STATIONS: [], CONF_WASTE_LOCATION: WASTE_PATH},
+    )
+    with (
+        patch(
+            "custom_components.forchheim_sensors.api."
+            "ForchheimApiClient.async_get_all_stations",
+            side_effect=ForchheimApiError("city offline"),
+        ),
+        patch(
+            "custom_components.forchheim_sensors.api."
+            "ForchheimApiClient.async_get_waste_events",
+            side_effect=ForchheimApiError("calendar offline"),
+        ),
+        pytest.raises(ConfigEntryNotReady),
+    ):
+        await async_setup_entry(hass, entry)
 
 
 async def test_calendar_includes_all_day_event_overlapping_midday() -> None:
