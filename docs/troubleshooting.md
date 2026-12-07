@@ -31,8 +31,9 @@ zu sechs Stunden gecacht; Baustellen bis zu 15 Minuten.
 Prüfe unter **Geräte & Dienste → Digitales Forchheim** das Gerät des betroffenen
 Abfuhrbereichs. Der Sensor **Abfallkalender Abrufstatus** zeigt, ob der letzte
 ICS-Abruf erfolgreich war. **Abfallkalender zuletzt geladen** zeigt den letzten
-erfolgreichen Abruf seit dem Start von Home Assistant. Bereits geladene Termine
-bleiben bei einem späteren Abruffehler sichtbar. Die gewählten Straßen können
+erfolgreichen Abruf seit dem Start von Home Assistant. Bei einem Abruffehler
+werden Kalender und Terminsensoren als `unavailable` angezeigt, bis der Dienst
+wieder erreichbar ist. Die gewählten Straßen können
 unter **Konfigurieren** geprüft oder geändert werden.
 
 ## Diagramme bleiben leer
@@ -61,9 +62,9 @@ entfernt. Dies ist kein Ladefehler.
 
 Die Diagnose enthält Konfiguration, Aktualisierungsstatus, erkannte Stationen,
 Anzahlen der geladenen Datensätze, das aktive Verkehrsprofil und zeitweise
-nicht verfügbare Quellen. Zugangsdaten sind nicht enthalten, weil die
-Integration keine verwendet. Prüfe die Datei trotzdem vor einer öffentlichen
-Veröffentlichung.
+nicht verfügbare Quellen. Ausgewählte Straßen und Abfuhrbereiche werden
+verborgen. Zugangsdaten sind nicht enthalten, weil die Integration keine
+verwendet. Prüfe die Datei trotzdem vor einer öffentlichen Veröffentlichung.
 
 Wenn das Problem danach weiter besteht, öffne ein
 [GitHub Issue](https://github.com/Breit88/forchheim-sensors/issues) mit:

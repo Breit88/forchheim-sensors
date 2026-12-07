@@ -9,6 +9,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -84,9 +85,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ForchheimConfigEntry) ->
     else:
         await coordinator.async_config_entry_first_refresh()
     for path in waste_paths:
-        waste = ForchheimWasteUpdateCoordinator(hass, client, path)
+        waste = ForchheimWasteUpdateCoordinator(hass, entry, client, path)
         coordinator.waste_coordinators[path] = waste
         await waste.async_refresh()
+    if coordinator.data is None and not any(
+        waste.data is not None for waste in coordinator.waste_coordinators.values()
+    ):
+        raise ConfigEntryNotReady(
+            "All configured Forchheim data sources are unavailable"
+        )
     if coordinator.data is not None and CONF_STATIONS not in entry.options:
         hass.config_entries.async_update_entry(
             entry,

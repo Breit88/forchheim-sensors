@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
+from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
 from . import ForchheimConfigEntry
-from .const import CONF_WASTE_LOCATION
+from .const import CONF_WASTE_LOCATION, CONF_WASTE_LOCATIONS
+
+TO_REDACT = {CONF_WASTE_LOCATION, CONF_WASTE_LOCATIONS}
 
 
 async def async_get_config_entry_diagnostics(
@@ -15,12 +18,12 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Return non-sensitive diagnostics for a config entry."""
     data = entry.runtime_data.data
-    options = dict(entry.options)
-    if CONF_WASTE_LOCATION in options:
-        options[CONF_WASTE_LOCATION] = "<redacted>"
     waste_coordinators = entry.runtime_data.waste_coordinators
     return {
-        "entry": {"data": dict(entry.data), "options": options},
+        "entry": {
+            "data": async_redact_data(dict(entry.data), TO_REDACT),
+            "options": async_redact_data(dict(entry.options), TO_REDACT),
+        },
         "last_update_success": entry.runtime_data.last_update_success,
         "stations": [
             {"uid": station.uid, "name": station.name, "category": station.category}
@@ -46,5 +49,8 @@ async def async_get_config_entry_diagnostics(
             }
             for item in waste_coordinators.values()
         ],
-        "temporarily_unavailable_sources": ["Raumbelegung"],
+        "temporarily_unavailable_sources": [
+            "Raumbelegung",
+            *sorted(entry.runtime_data.unavailable_sources),
+        ],
     }

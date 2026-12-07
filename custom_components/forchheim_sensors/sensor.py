@@ -46,6 +46,19 @@ from .waste import configured_waste_locations, waste_entity_suffix
 
 PARALLEL_UPDATES = 0
 ATTRIBUTION = "Daten: Stadt Forchheim / Smart Data Services"
+SUMMARY_SOURCE = {
+    "parking_count": "places",
+    "bicycle_rack_count": "places",
+    "playground_count": "places",
+    "bus_stop_count": "places",
+    "nearest_bus_stop": "places",
+    "nearest_rail_stop": "places",
+    "nearest_playground": "places",
+    "construction_count": "construction",
+    "nearest_construction": "construction",
+    "traffic_average_speed": "traffic",
+    "traffic_observations": "traffic",
+}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -272,8 +285,8 @@ class ForchheimWasteSensor(
 
     @property
     def available(self) -> bool:
-        """Retain the last known collection date during a source outage."""
-        return self.coordinator.data is not None
+        """Do not present a stale collection date as current during an outage."""
+        return super().available and self.coordinator.data is not None
 
     @property
     def native_value(self) -> date | None:
@@ -441,6 +454,7 @@ class ForchheimSummarySensor(
         self._attr_native_unit_of_measurement = unit
         self._attr_device_class = device_class
         self._attr_state_class = SensorStateClass.MEASUREMENT
+        self.source = SUMMARY_SOURCE.get(key)
         self.value_fn = value_fn
         self.attributes_fn = attributes_fn
         self._attr_device_info = DeviceInfo(
@@ -449,6 +463,14 @@ class ForchheimSummarySensor(
             manufacturer="Stadt Forchheim",
             model="Öffentliche Stadtdaten",
             configuration_url="https://dz.forchheim.de/",
+        )
+
+    @property
+    def available(self) -> bool:
+        """Hide values from an optional feed while that feed is offline."""
+        return (
+            super().available
+            and self.source not in self.coordinator.unavailable_sources
         )
 
     @property

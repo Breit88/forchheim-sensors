@@ -36,15 +36,16 @@ class ForchheimDataUpdateCoordinator(DataUpdateCoordinator[CityData]):
         client: ForchheimApiClient,
     ) -> None:
         """Initialize the coordinator."""
-        self.config_entry = entry
         self.client = client
         self.waste_coordinators: dict[str, ForchheimWasteUpdateCoordinator] = {}
+        self.unavailable_sources: set[str] = set()
         interval = int(entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
         super().__init__(
             hass,
             logger=_LOGGER,
             name=DOMAIN,
             update_interval=timedelta(seconds=interval),
+            config_entry=entry,
         )
 
     async def _async_update_data(self) -> CityData:
@@ -78,27 +79,28 @@ class ForchheimDataUpdateCoordinator(DataUpdateCoordinator[CityData]):
 
             previous = self.data
             if isinstance(places_result, Exception):
-                _LOGGER.warning("Unable to update public places: %s", places_result)
+                self._track_optional_source("places", places_result)
                 places = list(previous.places) if previous else []
                 playgrounds = list(previous.playgrounds) if previous else []
                 transit = list(previous.transit_stops) if previous else []
             else:
+                self._track_optional_source("places", None)
                 places, playgrounds, transit = places_result
             if isinstance(construction_result, Exception):
-                _LOGGER.warning(
-                    "Unable to update construction sites: %s", construction_result
-                )
+                self._track_optional_source("construction", construction_result)
                 construction = list(previous.construction_sites) if previous else []
             else:
+                self._track_optional_source("construction", None)
                 construction = construction_result
             if isinstance(traffic_result, Exception):
-                _LOGGER.warning("Unable to update traffic profile: %s", traffic_result)
+                self._track_optional_source("traffic", traffic_result)
                 traffic = (
                     previous.traffic
                     if previous
                     else TrafficSnapshot("unavailable", 0.0, 0, 0)
                 )
             else:
+                self._track_optional_source("traffic", None)
                 traffic = traffic_result
             places = [place for place in places if "Ladesäule" not in place.category]
             return CityData(
@@ -115,18 +117,33 @@ class ForchheimDataUpdateCoordinator(DataUpdateCoordinator[CityData]):
                 f"Unable to update Forchheim public data: {err}"
             ) from err
 
+    def _track_optional_source(self, source: str, error: Exception | None) -> None:
+        """Log an optional feed's outage and recovery only once each."""
+        if error is not None:
+            if source not in self.unavailable_sources:
+                self.unavailable_sources.add(source)
+                _LOGGER.info("Forchheim %s feed unavailable: %s", source, error)
+        elif source in self.unavailable_sources:
+            self.unavailable_sources.remove(source)
+            _LOGGER.info("Forchheim %s feed available again", source)
+
 
 class ForchheimWasteUpdateCoordinator(DataUpdateCoordinator[tuple[WasteEvent, ...]]):
     """Refresh one collection area independently of city measurements."""
 
     def __init__(
-        self, hass: HomeAssistant, client: ForchheimApiClient, path: str
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        client: ForchheimApiClient,
+        path: str,
     ) -> None:
         super().__init__(
             hass,
             logger=_LOGGER,
             name=f"{DOMAIN}_waste_{path}",
             update_interval=timedelta(hours=6),
+            config_entry=entry,
         )
         self.client = client
         self.path = path

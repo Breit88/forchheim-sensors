@@ -52,8 +52,8 @@ class ForchheimWasteCalendar(
 
     @property
     def available(self) -> bool:
-        """Keep the last known events while a later refresh fails."""
-        return self.coordinator.data is not None
+        """Mark the calendar unavailable when its feed cannot be refreshed."""
+        return super().available and self.coordinator.data is not None
 
     @property
     def event(self) -> CalendarEvent | None:
